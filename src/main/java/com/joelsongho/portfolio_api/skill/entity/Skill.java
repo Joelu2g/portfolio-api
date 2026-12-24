@@ -48,7 +48,7 @@ public class Skill {
 
     @Column(name = "display_order", nullable = false)
     @Builder.Default
-    private Integer displayOrder = 0;
+    private int displayOrder = 0;
 
     @Column(name = "visible", nullable = false)
     @Builder.Default
@@ -66,11 +66,11 @@ public class Skill {
         if (!(o instanceof Skill other)) {
             return false;
         }
-        return id != null && Objects.equals(id, other.getId());
+        return getId() != null && Objects.equals(getId(), other.getId());
     }
 
     @Override
     public int hashCode() {
-        return getClass().hashCode();
+        return Skill.class.hashCode();
     }
 }

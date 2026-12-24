@@ -8,7 +8,8 @@ CREATE TABLE user_admin (
     password_hash VARCHAR(255) NOT NULL,
     role          VARCHAR(30)  NOT NULL DEFAULT 'ADMIN',
     created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+    updated_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_user_admin_role CHECK (role IN ('ADMIN'))
 );
 
 CREATE TABLE profile (
@@ -47,7 +48,14 @@ CREATE TABLE project (
     is_published   BOOLEAN      NOT NULL DEFAULT FALSE,
     display_order  INTEGER      NOT NULL DEFAULT 0,
     created_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+    updated_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_project_category CHECK (
+        category IN ('PROFESSIONAL', 'OPEN_SOURCE_HEALTH', 'DATA_AI', 'CONCEPTS_ANALYSIS', 'ACADEMIC')
+    ),
+    CONSTRAINT chk_project_status CHECK (
+        status IN ('IN_PRODUCTION', 'ONLINE', 'IN_PROGRESS', 'IN_ANALYSIS', 'OPEN_SOURCE', 'COMPLETED', 'CONCEPT')
+    ),
+    CONSTRAINT chk_project_display_order CHECK (display_order >= 0)
 );
 
 CREATE TABLE experience (
@@ -64,7 +72,13 @@ CREATE TABLE experience (
     visible        BOOLEAN      NOT NULL DEFAULT TRUE,
     display_order  INTEGER      NOT NULL DEFAULT 0,
     created_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+    updated_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_experience_type CHECK (
+        type IN ('FULL_TIME', 'CONTRACT', 'INTERNSHIP', 'FIELD_MISSION', 'FREELANCE')
+    ),
+    CONSTRAINT chk_experience_dates CHECK (end_date IS NULL OR end_date >= start_date),
+    CONSTRAINT chk_experience_current CHECK (NOT is_current OR end_date IS NULL),
+    CONSTRAINT chk_experience_display_order CHECK (display_order >= 0)
 );
 
 CREATE TABLE education (
@@ -79,7 +93,9 @@ CREATE TABLE education (
     visible       BOOLEAN      NOT NULL DEFAULT TRUE,
     display_order INTEGER      NOT NULL DEFAULT 0,
     created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+    updated_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_education_dates CHECK (end_date IS NULL OR end_date >= start_date),
+    CONSTRAINT chk_education_display_order CHECK (display_order >= 0)
 );
 
 CREATE TABLE skill (
@@ -88,7 +104,11 @@ CREATE TABLE skill (
     category      VARCHAR(50)  NOT NULL,
     display_order INTEGER      NOT NULL DEFAULT 0,
     visible       BOOLEAN      NOT NULL DEFAULT TRUE,
-    CONSTRAINT uq_skill_name_category UNIQUE (name, category)
+    CONSTRAINT uq_skill_name_category UNIQUE (name, category),
+    CONSTRAINT chk_skill_category CHECK (
+        category IN ('BACKEND', 'FRONTEND', 'DATABASE', 'INTEGRATIONS_AI', 'TESTING_QUALITY', 'TOOLS')
+    ),
+    CONSTRAINT chk_skill_display_order CHECK (display_order >= 0)
 );
 
 CREATE TABLE project_skill (
@@ -105,7 +125,8 @@ CREATE TABLE social_link (
     url           VARCHAR(500) NOT NULL,
     icon          VARCHAR(100),
     visible       BOOLEAN      NOT NULL DEFAULT TRUE,
-    display_order INTEGER      NOT NULL DEFAULT 0
+    display_order INTEGER      NOT NULL DEFAULT 0,
+    CONSTRAINT chk_social_link_display_order CHECK (display_order >= 0)
 );
 
 CREATE TABLE contact_message (
@@ -127,10 +148,18 @@ CREATE TABLE analytics_event (
     ip_hash    VARCHAR(64),
     user_agent VARCHAR(500),
     created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_analytics_event_project FOREIGN KEY (project_id) REFERENCES project (id) ON DELETE SET NULL
+    CONSTRAINT fk_analytics_event_project FOREIGN KEY (project_id) REFERENCES project (id) ON DELETE SET NULL,
+    CONSTRAINT chk_analytics_event_type CHECK (
+        event_type IN ('PAGE_VIEW', 'PROJECT_VIEW', 'CV_DOWNLOAD_FR', 'CV_DOWNLOAD_EN', 'CONTACT_SUBMIT')
+    )
 );
 
--- Indexes
+-- Case-insensitive unique indexes
+CREATE UNIQUE INDEX uq_user_admin_email_lower ON user_admin (LOWER(email));
+CREATE UNIQUE INDEX uq_project_slug_lower ON project (LOWER(slug));
+CREATE UNIQUE INDEX uq_skill_name_lower_category ON skill (LOWER(name), category);
+
+-- Query performance indexes
 CREATE INDEX idx_project_published_order ON project (is_published, display_order);
 CREATE INDEX idx_project_category ON project (category);
 CREATE INDEX idx_project_skill_skill_id ON project_skill (skill_id);

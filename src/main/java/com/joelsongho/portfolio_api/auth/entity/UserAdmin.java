@@ -16,8 +16,11 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import lombok.ToString;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.Locale;
 
 @Entity
 @Table(name = "user_admin")
@@ -26,6 +29,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@ToString(exclude = "passwordHash")
 public class UserAdmin {
 
     @Id
@@ -51,13 +55,21 @@ public class UserAdmin {
 
     @PrePersist
     protected void onCreate() {
-        LocalDateTime now = LocalDateTime.now();
+        normalizeEmail();
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         this.createdAt = now;
         this.updatedAt = now;
     }
 
     @PreUpdate
     protected void onUpdate() {
-        this.updatedAt = LocalDateTime.now();
+        normalizeEmail();
+        this.updatedAt = LocalDateTime.now(ZoneOffset.UTC);
+    }
+
+    private void normalizeEmail() {
+        if (this.email != null) {
+            this.email = this.email.trim().toLowerCase(Locale.ROOT);
+        }
     }
 }

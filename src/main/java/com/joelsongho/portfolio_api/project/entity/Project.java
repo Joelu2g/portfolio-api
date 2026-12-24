@@ -24,7 +24,9 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
@@ -98,7 +100,7 @@ public class Project {
 
     @Column(name = "display_order", nullable = false)
     @Builder.Default
-    private Integer displayOrder = 0;
+    private int displayOrder = 0;
 
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
@@ -125,16 +127,30 @@ public class Project {
         skill.getProjects().remove(this);
     }
 
+    public void clearSkills() {
+        for (Skill skill : new HashSet<>(this.skills)) {
+            removeSkill(skill);
+        }
+    }
+
     @PrePersist
     protected void onCreate() {
-        LocalDateTime now = LocalDateTime.now();
+        normalizeSlug();
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         this.createdAt = now;
         this.updatedAt = now;
     }
 
     @PreUpdate
     protected void onUpdate() {
-        this.updatedAt = LocalDateTime.now();
+        normalizeSlug();
+        this.updatedAt = LocalDateTime.now(ZoneOffset.UTC);
+    }
+
+    private void normalizeSlug() {
+        if (this.slug != null) {
+            this.slug = this.slug.trim().toLowerCase(Locale.ROOT);
+        }
     }
 
     @Override
@@ -145,11 +161,11 @@ public class Project {
         if (!(o instanceof Project other)) {
             return false;
         }
-        return id != null && Objects.equals(id, other.getId());
+        return getId() != null && Objects.equals(getId(), other.getId());
     }
 
     @Override
     public int hashCode() {
-        return getClass().hashCode();
+        return Project.class.hashCode();
     }
 }

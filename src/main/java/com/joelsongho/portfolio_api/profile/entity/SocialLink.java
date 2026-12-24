@@ -40,5 +40,5 @@ public class SocialLink {
 
     @Column(name = "display_order", nullable = false)
     @Builder.Default
-    private Integer displayOrder = 0;
+    private int displayOrder = 0;
 }

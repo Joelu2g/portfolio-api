@@ -11,10 +11,18 @@ on:
       - main
       - develop
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     name: Build & Test (Java 17 + PostgreSQL)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     services:
       postgres:
