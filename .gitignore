@@ -40,5 +40,6 @@ out/
 .env.local
 src/main/resources/application-local.yaml
 src/main/resources/application-local.yml
+docker-compose.yml
 docker-compose.local.yml
 Dockerfile.local
