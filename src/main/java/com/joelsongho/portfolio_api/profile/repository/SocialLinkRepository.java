@@ -10,6 +10,4 @@ public interface SocialLinkRepository extends JpaRepository<SocialLink, Long> {
     List<SocialLink> findAllByOrderByDisplayOrderAsc();
 
     List<SocialLink> findByVisibleTrueOrderByDisplayOrderAsc();
-
-    boolean existsByPlatformIgnoreCase(String platform);
 }
