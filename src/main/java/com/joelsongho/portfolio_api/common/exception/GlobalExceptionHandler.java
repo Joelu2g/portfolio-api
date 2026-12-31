@@ -1,7 +1,9 @@
 package com.joelsongho.portfolio_api.common.exception;
 
+import com.joelsongho.portfolio_api.common.i18n.MessageService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,8 +22,11 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestControllerAdvice
+@RequiredArgsConstructor
 @Slf4j
 public class GlobalExceptionHandler {
+
+    private final MessageService messageService;
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiErrorResponse> handleValidation(
@@ -32,14 +37,16 @@ public class GlobalExceptionHandler {
         for (FieldError fieldError : ex.getBindingResult().getFieldErrors()) {
             fieldErrors.putIfAbsent(
                     fieldError.getField(),
-                    fieldError.getDefaultMessage() != null ? fieldError.getDefaultMessage() : "Invalid value"
+                    fieldError.getDefaultMessage() != null
+                            ? fieldError.getDefaultMessage()
+                            : messageService.getMessage("error.bad_request")
             );
         }
 
         ApiErrorResponse body = ApiErrorResponse.ofValidation(
                 HttpStatus.BAD_REQUEST.value(),
                 HttpStatus.BAD_REQUEST.getReasonPhrase(),
-                "Validation failed for one or more fields.",
+                messageService.getMessage("error.validation.failed"),
                 request.getRequestURI(),
                 fieldErrors
         );
@@ -59,7 +66,7 @@ public class GlobalExceptionHandler {
         ApiErrorResponse body = ApiErrorResponse.ofValidation(
                 HttpStatus.BAD_REQUEST.value(),
                 HttpStatus.BAD_REQUEST.getReasonPhrase(),
-                "Request parameters failed validation.",
+                messageService.getMessage("error.validation.parameters"),
                 request.getRequestURI(),
                 fieldErrors
         );
@@ -77,7 +84,7 @@ public class GlobalExceptionHandler {
     ) {
         String message = ex instanceof IllegalArgumentException && ex.getMessage() != null
                 ? ex.getMessage()
-                : "Malformed or invalid request payload.";
+                : messageService.getMessage("error.bad_request");
 
         ApiErrorResponse body = ApiErrorResponse.of(
                 HttpStatus.BAD_REQUEST.value(),
@@ -88,14 +95,32 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
     }
 
+    @ExceptionHandler(InvalidTokenException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidToken(
+            InvalidTokenException ex,
+            HttpServletRequest request
+    ) {
+        String message = ex.getMessage() != null && !ex.getMessage().isBlank()
+                ? ex.getMessage()
+                : messageService.getMessage("error.auth.refresh_token_invalid");
+
+        ApiErrorResponse body = ApiErrorResponse.of(
+                HttpStatus.UNAUTHORIZED.value(),
+                HttpStatus.UNAUTHORIZED.getReasonPhrase(),
+                message,
+                request.getRequestURI()
+        );
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(body);
+    }
+
     @ExceptionHandler({BadCredentialsException.class, AuthenticationException.class})
     public ResponseEntity<ApiErrorResponse> handleAuthentication(
             AuthenticationException ex,
             HttpServletRequest request
     ) {
         String message = ex instanceof BadCredentialsException
-                ? "Invalid email or password."
-                : "Authentication is required to access this resource.";
+                ? messageService.getMessage("error.auth.invalid_credentials")
+                : messageService.getMessage("error.auth.required");
 
         ApiErrorResponse body = ApiErrorResponse.of(
                 HttpStatus.UNAUTHORIZED.value(),
@@ -114,7 +139,7 @@ public class GlobalExceptionHandler {
         ApiErrorResponse body = ApiErrorResponse.of(
                 HttpStatus.FORBIDDEN.value(),
                 HttpStatus.FORBIDDEN.getReasonPhrase(),
-                "You do not have permission to access this resource.",
+                messageService.getMessage("error.access.denied"),
                 request.getRequestURI()
         );
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
@@ -127,7 +152,7 @@ public class GlobalExceptionHandler {
     ) {
         String message = ex instanceof ResourceNotFoundException && ex.getMessage() != null
                 ? ex.getMessage()
-                : "Requested resource was not found.";
+                : messageService.getMessage("error.resource.not_found");
 
         ApiErrorResponse body = ApiErrorResponse.of(
                 HttpStatus.NOT_FOUND.value(),
@@ -143,11 +168,11 @@ public class GlobalExceptionHandler {
             Exception ex,
             HttpServletRequest request
     ) {
-        log.error("Unhandled exception on {} {}", request.getMethod(), request.getRequestURI(), ex);
+        messageService.logError(log, "log.error.unhandled", ex, request.getMethod(), request.getRequestURI());
         ApiErrorResponse body = ApiErrorResponse.of(
                 HttpStatus.INTERNAL_SERVER_ERROR.value(),
                 HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase(),
-                "An unexpected internal error occurred.",
+                messageService.getMessage("error.internal"),
                 request.getRequestURI()
         );
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);

@@ -11,7 +11,10 @@ import org.springframework.stereotype.Service;
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Date;
+import java.util.UUID;
 
 @Service
 public class JwtService {
@@ -54,6 +57,7 @@ public class JwtService {
         Instant expiresAt = now.plusMillis(expirationMs);
 
         return Jwts.builder()
+                .id(UUID.randomUUID().toString())
                 .subject(userDetails.getUsername())
                 .claim("uid", userDetails.getId())
                 .claim("role", userDetails.getRole().name())
@@ -63,8 +67,21 @@ public class JwtService {
                 .compact();
     }
 
+    public ParsedToken parseToken(String token) {
+        Claims claims = parseClaims(token);
+        Date expiration = claims.getExpiration();
+        LocalDateTime expiresAt = expiration != null
+                ? LocalDateTime.ofInstant(expiration.toInstant(), ZoneOffset.UTC)
+                : LocalDateTime.now(ZoneOffset.UTC);
+        return new ParsedToken(claims.getId(), claims.getSubject(), expiresAt);
+    }
+
     public String extractEmail(String token) {
         return parseClaims(token).getSubject();
+    }
+
+    public String extractJti(String token) {
+        return parseClaims(token).getId();
     }
 
     public boolean isTokenValid(String token, UserDetails userDetails) {
@@ -91,5 +108,8 @@ public class JwtService {
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
+    }
+
+    public record ParsedToken(String jti, String email, LocalDateTime expiresAt) {
     }
 }

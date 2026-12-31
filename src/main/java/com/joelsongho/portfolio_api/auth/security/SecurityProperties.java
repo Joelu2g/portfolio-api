@@ -15,6 +15,7 @@ public class SecurityProperties {
     private String corsOrigins = "http://localhost:5173";
     private boolean swaggerPublic = false;
     private Jwt jwt = new Jwt();
+    private Cookie cookie = new Cookie();
     private BootstrapAdmin bootstrapAdmin = new BootstrapAdmin();
 
     public List<String> getAllowedOriginsList() {
@@ -32,6 +33,17 @@ public class SecurityProperties {
     public static class Jwt {
         private String secret = "";
         private long expirationMs = 86_400_000L;
+        private long refreshExpirationMs = 604_800_000L;
+    }
+
+    @Getter
+    @Setter
+    public static class Cookie {
+        private String accessTokenName = "portfolio_access_token";
+        private String refreshTokenName = "portfolio_refresh_token";
+        private boolean secure = false;
+        private String sameSite = "Lax";
+        private String domain = "";
     }
 
     @Getter

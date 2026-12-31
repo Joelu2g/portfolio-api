@@ -55,15 +55,26 @@ public class SecurityConfig {
                     auth.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll();
                     auth.requestMatchers(HttpMethod.GET, "/api/public/**").permitAll();
                     auth.requestMatchers(HttpMethod.POST, "/api/public/contact", "/api/public/analytics").permitAll();
-                    auth.requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll();
+                    auth.requestMatchers(
+                            HttpMethod.POST,
+                            "/api/auth/login",
+                            "/api/auth/refresh",
+                            "/api/auth/logout"
+                    ).permitAll();
 
                     if (allowSwagger) {
-                        auth.requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs", "/v3/api-docs/**")
-                                .permitAll();
+                        auth.requestMatchers(
+                                "/swagger-ui/**",
+                                "/swagger-ui.html",
+                                "/swagger-auto-auth.js",
+                                "/v3/api-docs",
+                                "/v3/api-docs/**"
+                        ).permitAll();
                     }
 
                     auth.requestMatchers("/api/admin/**").hasRole("ADMIN");
                     auth.requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated();
+                    auth.requestMatchers(HttpMethod.POST, "/api/auth/change-password").authenticated();
                     auth.anyRequest().authenticated();
                 })
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
