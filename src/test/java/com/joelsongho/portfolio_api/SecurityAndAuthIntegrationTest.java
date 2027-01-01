@@ -3,11 +3,15 @@ package com.joelsongho.portfolio_api;
 import com.joelsongho.portfolio_api.auth.entity.UserAdmin;
 import com.joelsongho.portfolio_api.auth.enums.Role;
 import com.joelsongho.portfolio_api.auth.repository.UserAdminRepository;
+import com.joelsongho.portfolio_api.auth.security.SecurityProperties;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -16,8 +20,17 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+
+import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Date;
+import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -31,8 +44,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Import(SecurityAndAuthIntegrationTest.TestSecurityProbeController.class)
 @Transactional
 class SecurityAndAuthIntegrationTest {
+
+    @RestController
+    static class TestSecurityProbeController {
+
+        @GetMapping("/api/public/security-probe")
+        Map<String, String> publicProbe() {
+            return Map.of("status", "public-ok");
+        }
+
+        @GetMapping("/api/admin/security-probe")
+        Map<String, String> adminProbe() {
+            return Map.of("status", "admin-ok");
+        }
+    }
 
     @Autowired
     private MockMvc mockMvc;
@@ -46,12 +74,95 @@ class SecurityAndAuthIntegrationTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private SecurityProperties securityProperties;
+
     private UserAdmin saveAdmin(String email, String rawPassword) {
         return userAdminRepository.saveAndFlush(UserAdmin.builder()
                 .email(email)
                 .passwordHash(passwordEncoder.encode(rawPassword))
                 .role(Role.ADMIN)
                 .build());
+    }
+
+    private String generateExpiredJwt(UserAdmin admin) {
+        SecretKey key = Keys.hmacShaKeyFor(
+                securityProperties.getJwt().getSecret().getBytes(StandardCharsets.UTF_8)
+        );
+        Instant pastIssuedAt = Instant.now().minusSeconds(120);
+        Instant pastExpiration = Instant.now().minusSeconds(60);
+
+        return Jwts.builder()
+                .id(UUID.randomUUID().toString())
+                .subject(admin.getEmail())
+                .claim("uid", admin.getId())
+                .claim("role", admin.getRole().name())
+                .issuedAt(Date.from(pastIssuedAt))
+                .expiration(Date.from(pastExpiration))
+                .signWith(key, Jwts.SIG.HS256)
+                .compact();
+    }
+
+    @Test
+    void shouldAllowAccessToPublicEndpointWithoutTokenReturning200() throws Exception {
+        mockMvc.perform(get("/api/public/security-probe"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.status").value("public-ok"));
+    }
+
+    @Test
+    void shouldAllowAccessToAdminEndpointWithValidJwtReturning200() throws Exception {
+        saveAdmin("admin@example.com", "StrongPass123!");
+
+        MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"admin@example.com\",\"password\":\"StrongPass123!\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String jwt = objectMapper.readTree(loginResult.getResponse().getContentAsString())
+                .get("token").asString();
+
+        mockMvc.perform(get("/api/admin/security-probe")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwt))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.status").value("admin-ok"));
+    }
+
+    @Test
+    void shouldRejectExpiredAndTamperedJwtWith401OnAdminAndAuthMe() throws Exception {
+        UserAdmin admin = saveAdmin("admin@example.com", "StrongPass123!");
+        String expiredJwt = generateExpiredJwt(admin);
+
+        // Expired JWT signed with valid secret -> 401
+        mockMvc.perform(get("/api/admin/security-probe")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + expiredJwt))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.status").value(401));
+
+        mockMvc.perform(get("/api/auth/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + expiredJwt))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+
+        // Valid JWT with tampered signature -> 401
+        MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"admin@example.com\",\"password\":\"StrongPass123!\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String validJwt = objectMapper.readTree(loginResult.getResponse().getContentAsString())
+                .get("token").asString();
+        String tamperedJwt = validJwt.substring(0, validJwt.length() - 2) + "XX";
+
+        mockMvc.perform(get("/api/admin/security-probe")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tamperedJwt))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
     }
 
     @Test
