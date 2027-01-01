@@ -51,6 +51,9 @@ public class Profile {
     @Column(name = "availability_status", length = 100)
     private String availabilityStatus;
 
+    @Column(name = "hero_image_url", length = 500)
+    private String heroImageUrl;
+
     @Column(name = "cv_url_fr", length = 500)
     private String cvUrlFr;
 
