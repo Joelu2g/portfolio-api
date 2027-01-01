@@ -90,6 +90,9 @@ public class Project {
     @Column(name = "image_url", length = 500)
     private String imageUrl;
 
+    @Column(name = "architecture_diagram", columnDefinition = "TEXT")
+    private String architectureDiagram;
+
     @Column(name = "is_featured", nullable = false)
     @Builder.Default
     private boolean featured = false;

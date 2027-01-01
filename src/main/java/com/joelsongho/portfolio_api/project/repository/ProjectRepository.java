@@ -13,12 +13,17 @@ import java.util.Optional;
 public interface ProjectRepository extends JpaRepository<Project, Long> {
 
     @EntityGraph(attributePaths = "skills")
+    Optional<Project> findWithSkillsById(Long id);
+
+    @EntityGraph(attributePaths = "skills")
     Optional<Project> findBySlugIgnoreCase(String slug);
 
     @EntityGraph(attributePaths = "skills")
     Optional<Project> findBySlugIgnoreCaseAndPublishedTrue(String slug);
 
     boolean existsBySlugIgnoreCase(String slug);
+
+    boolean existsBySlugIgnoreCaseAndIdNot(String slug, Long id);
 
     @EntityGraph(attributePaths = "skills")
     List<Project> findAllByOrderByDisplayOrderAscCreatedAtDesc();
