@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -189,6 +190,52 @@ class ProfileAndMediaIntegrationTest {
 
     @Test
     @WithMockUser(username = "admin@example.com", roles = "ADMIN")
+    void shouldRejectInvalidProfileAndSocialLinkDtosWithFieldErrors() throws Exception {
+        // Missing required fields + invalid email + invalid URLs -> 400 with fieldErrors
+        mockMvc.perform(put("/api/admin/profile")
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "fr")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "fullName": "",
+                                  "titleFr": "",
+                                  "titleEn": "   ",
+                                  "heroImageUrl": "javascript:alert(1)",
+                                  "cvUrlFr": "not-a-url",
+                                  "cvUrlEn": "ftp://unsupported.example.com/cv.pdf",
+                                  "emailPublic": "not-an-email"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.fieldErrors.fullName").exists())
+                .andExpect(jsonPath("$.fieldErrors.titleFr").exists())
+                .andExpect(jsonPath("$.fieldErrors.titleEn").exists())
+                .andExpect(jsonPath("$.fieldErrors.emailPublic").exists())
+                .andExpect(jsonPath("$.fieldErrors.heroImageUrl").exists())
+                .andExpect(jsonPath("$.fieldErrors.cvUrlFr").exists())
+                .andExpect(jsonPath("$.fieldErrors.cvUrlEn").exists());
+
+        // Invalid SocialLinkRequest (blank platform, invalid URL, negative displayOrder) -> 400
+        mockMvc.perform(post("/api/admin/social-links")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "platform": "",
+                                  "url": "javascript:alert(1)",
+                                  "visible": true,
+                                  "displayOrder": -1
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.fieldErrors.platform").exists())
+                .andExpect(jsonPath("$.fieldErrors.url").exists())
+                .andExpect(jsonPath("$.fieldErrors.displayOrder").exists());
+    }
+
+    @Test
+    @WithMockUser(username = "admin@example.com", roles = "ADMIN")
     void shouldRejectNonPdfOnCvEndpointAndPersistValidPdfAndHeroImageOnProfile() throws Exception {
         // First ensure profile exists
         mockMvc.perform(put("/api/admin/profile")
@@ -249,6 +296,25 @@ class ProfileAndMediaIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.url").value("https://res.cloudinary.com/demo/raw/upload/portfolio/cv/cv_en.pdf"))
                 .andExpect(jsonPath("$.lang").value("en"));
+
+        // Empty image and spoofed PNG magic bytes -> 400 Bad Request
+        MockMultipartFile emptyFile = new MockMultipartFile(
+                "file",
+                "empty.png",
+                MediaType.IMAGE_PNG_VALUE,
+                new byte[0]
+        );
+        mockMvc.perform(multipart("/api/admin/media/image").file(emptyFile))
+                .andExpect(status().isBadRequest());
+
+        MockMultipartFile spoofedPng = new MockMultipartFile(
+                "file",
+                "fake.png",
+                MediaType.IMAGE_PNG_VALUE,
+                "not-a-real-png".getBytes(StandardCharsets.UTF_8)
+        );
+        mockMvc.perform(multipart("/api/admin/media/image").file(spoofedPng))
+                .andExpect(status().isBadRequest());
 
         // Invalid image type -> 400 Bad Request
         mockMvc.perform(multipart("/api/admin/media/image").file(plainText))

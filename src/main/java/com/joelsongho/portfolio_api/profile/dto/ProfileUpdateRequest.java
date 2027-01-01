@@ -2,6 +2,7 @@ package com.joelsongho.portfolio_api.profile.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record ProfileUpdateRequest(
@@ -28,12 +29,15 @@ public record ProfileUpdateRequest(
         String availabilityStatus,
 
         @Size(max = 500, message = "{validation.url.max}")
+        @Pattern(regexp = "^$|^https?://\\S+$", message = "{validation.url.invalid}")
         String heroImageUrl,
 
         @Size(max = 500, message = "{validation.url.max}")
+        @Pattern(regexp = "^$|^https?://\\S+$", message = "{validation.url.invalid}")
         String cvUrlFr,
 
         @Size(max = 500, message = "{validation.url.max}")
+        @Pattern(regexp = "^$|^https?://\\S+$", message = "{validation.url.invalid}")
         String cvUrlEn,
 
         @NotBlank(message = "{validation.email.required}")
