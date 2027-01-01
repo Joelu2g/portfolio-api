@@ -32,8 +32,8 @@ public class SecurityProperties {
     @Setter
     public static class Jwt {
         private String secret = "";
-        private long expirationMs = 86_400_000L;
-        private long refreshExpirationMs = 604_800_000L;
+        private long expirationMs = 1_800_000L;
+        private long refreshExpirationMs = 43_200_000L;
     }
 
     @Getter

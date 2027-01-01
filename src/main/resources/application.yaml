@@ -5,6 +5,12 @@ spring:
   config:
     import: optional:file:.env.local[.properties]
 
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 50MB
+      max-request-size: 55MB
+
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/portfolio_db}
     username: ${DB_USERNAME:postgres}
@@ -36,13 +42,20 @@ server:
 app:
   i18n:
     log-locale: ${APP_LOG_LOCALE:en}
+  media:
+    max-file-size-bytes: ${MEDIA_MAX_FILE_SIZE_BYTES:52428800}
+  cloudinary:
+    cloud-name: ${CLOUDINARY_CLOUD_NAME:}
+    api-key: ${CLOUDINARY_API_KEY:}
+    api-secret: ${CLOUDINARY_API_SECRET:}
+    folder: ${CLOUDINARY_FOLDER:portfolio}
   security:
     cors-origins: ${CORS_ORIGINS:http://localhost:5173}
     swagger-public: ${SWAGGER_PUBLIC:false}
     jwt:
       secret: ${JWT_SECRET:}
-      expiration-ms: ${JWT_EXPIRATION_MS:86400000}
-      refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
+      expiration-ms: ${JWT_EXPIRATION_MS:1800000}
+      refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:43200000}
     cookie:
       access-token-name: ${AUTH_ACCESS_COOKIE:portfolio_access_token}
       refresh-token-name: ${AUTH_REFRESH_COOKIE:portfolio_refresh_token}

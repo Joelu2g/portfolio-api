@@ -22,6 +22,6 @@ class PortfolioApiApplicationTests {
         assertThat(applied).isNotEmpty();
         assertThat(applied)
                 .extracting(info -> info.getVersion().getVersion())
-                .contains("1", "2");
+                .contains("1", "2", "3");
     }
 }
